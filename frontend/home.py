@@ -1,5 +1,6 @@
 import streamlit as st
 from backend.ingestion.image_loader import ImageLoader
+from backend.ingestion.ocr import OCRProcessor
 
 class HomePage:
     """
@@ -34,6 +35,9 @@ class HomePage:
             loader = ImageLoader()
 
             saved_path = loader.save_image(uploaded_file)
+            ocr = OCRProcessor()
+
+            text = ocr.extract_text(saved_path)
 
             st.success("Screenshot uploaded successfully!")
 
@@ -44,3 +48,10 @@ class HomePage:
             )
 
             st.info(f"Saved at: {saved_path}")
+            st.subheader("Extracted Text")
+
+            st.text_area(
+                label="",
+                value=text,
+                height=250
+            )
