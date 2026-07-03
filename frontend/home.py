@@ -1,5 +1,5 @@
 import streamlit as st
-
+from backend.ingestion.image_loader import ImageLoader
 
 class HomePage:
     """
@@ -30,6 +30,11 @@ class HomePage:
         )
 
         if uploaded_file is not None:
+
+            loader = ImageLoader()
+
+            saved_path = loader.save_image(uploaded_file)
+
             st.success("Screenshot uploaded successfully!")
 
             st.image(
@@ -37,3 +42,5 @@ class HomePage:
                 caption="Uploaded Screenshot",
                 use_container_width=True
             )
+
+            st.info(f"Saved at: {saved_path}")
