@@ -1,14 +1,12 @@
-"""
-SnapMind AI
+import streamlit as st
 
-Application Entry Point
-"""
-
-from config.settings import PROJECT_NAME
+from frontend.home import HomePage
 
 
-def main() -> None:
-    print(f"🚀 Welcome to {PROJECT_NAME}")
+def main():
+
+    home = HomePage()
+    home.run()
 
 
 if __name__ == "__main__":
