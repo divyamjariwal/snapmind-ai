@@ -1,11 +1,14 @@
 """
 SnapMind AI
 
-Entry point of the application.
+Application Entry Point
 """
 
-def main():
-    print("🚀 Welcome to SnapMind AI")
+from config.settings import PROJECT_NAME
+
+
+def main() -> None:
+    print(f"🚀 Welcome to {PROJECT_NAME}")
 
 
 if __name__ == "__main__":
