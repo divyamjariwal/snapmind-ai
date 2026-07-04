@@ -1,11 +1,9 @@
 import streamlit as st
-from backend.ingestion.image_loader import ImageLoader
-from backend.ingestion.ocr import OCRProcessor
+
+from backend.services.upload_service import UploadService
+
 
 class HomePage:
-    """
-    Home page of SnapMind AI.
-    """
 
     def run(self):
 
@@ -17,29 +15,26 @@ class HomePage:
 
         st.title("📸 SnapMind AI")
 
-        st.markdown(
-            """
-            ### Welcome to SnapMind AI
-
-            Search your screenshots using AI.
-            """
+        st.write(
+            "Upload a screenshot and let AI understand it."
         )
 
         uploaded_file = st.file_uploader(
-            "Upload a Screenshot",
+            "Upload Screenshot",
             type=["png", "jpg", "jpeg", "webp"]
         )
 
         if uploaded_file is not None:
 
-            loader = ImageLoader()
+            service = UploadService()
 
-            saved_path = loader.save_image(uploaded_file)
-            ocr = OCRProcessor()
+            with st.spinner("Analyzing Screenshot..."):
 
-            text = ocr.extract_text(saved_path)
+                result = service.process_upload(uploaded_file)
 
-            st.success("Screenshot uploaded successfully!")
+            metadata = result["metadata"]
+
+            st.success("Analysis Completed!")
 
             st.image(
                 uploaded_file,
@@ -47,11 +42,46 @@ class HomePage:
                 use_container_width=True
             )
 
-            st.info(f"Saved at: {saved_path}")
-            st.subheader("Extracted Text")
+            st.divider()
+
+            st.subheader("📄 OCR Text")
 
             st.text_area(
-                label="",
-                value=text,
-                height=250
+                "",
+                result["ocr_text"],
+                height=200
             )
+
+            st.divider()
+
+            st.subheader("🧠 AI Summary")
+
+            st.write(metadata.summary)
+
+            st.subheader("📂 Category")
+
+            st.info(metadata.category)
+
+            st.subheader("📑 Document Type")
+
+            st.info(metadata.document_type)
+
+            st.subheader("⭐ Importance")
+
+            st.progress(metadata.importance / 10)
+
+            st.write(f"{metadata.importance}/10")
+
+            st.subheader("🏷️ Tags")
+
+            st.write(", ".join(metadata.tags))
+
+            st.subheader("✅ Action Items")
+
+            if metadata.action_items:
+
+                for item in metadata.action_items:
+                    st.checkbox(item, value=False)
+
+            else:
+                st.write("No action items found.")
