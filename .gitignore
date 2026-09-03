@@ -1,18 +1,52 @@
-# Virtual Environment
+# ---------------------------------------------
+# Virtual Environments
+# ---------------------------------------------
 .venv/
+venv/
+env/
 
-# Python Cache
+# ---------------------------------------------
+# Python
+# ---------------------------------------------
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
 
-# Environment Variables
+# ---------------------------------------------
+# Environment Variables / Secrets
+# ---------------------------------------------
 .env
+*.env
+!.env.example
 
-# VS Code
+# ---------------------------------------------
+# Editors / OS
+# ---------------------------------------------
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
 
+# ---------------------------------------------
 # Logs
+# ---------------------------------------------
 *.log
 
-# macOS
-.DS_Store
+# ---------------------------------------------
+# Local data (personal screenshots + generated artifacts)
+# The app recreates these folders on first run.
+# ---------------------------------------------
+data/screenshots/*
+data/metadata/*
+data/chroma_db/*
+!data/screenshots/.gitkeep
+!data/metadata/.gitkeep
+!data/chroma_db/.gitkeep
+
+# Generated evaluation / indexing artifacts
+evaluation.csv
+dataset_index.csv
+evaluation_dataset.json

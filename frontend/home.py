@@ -1,6 +1,18 @@
+from pathlib import Path
+
 import streamlit as st
 
-from backend.services.upload_service import UploadService
+
+from frontend.components.dashboard import Dashboard
+from frontend.components.comparison_table import ComparisonTable
+from frontend.components.evaluation_dashboard import EvaluationDashboard
+from frontend.components.css_loader import CSSLoader
+from frontend.components.hero import Hero
+
+from frontend.pages.upload_page import UploadPage
+from frontend.pages.ocr_search_page import OCRSearchPage
+from frontend.pages.semantic_search_page import SemanticSearchPage
+from frontend.pages.snapmind_search_page import SnapMindSearchPage
 
 
 class HomePage:
@@ -10,78 +22,75 @@ class HomePage:
         st.set_page_config(
             page_title="SnapMind AI",
             page_icon="📸",
-            layout="wide"
+            layout="wide",
         )
 
-        st.title("📸 SnapMind AI")
+        # ----------------------------------------
+        # Load CSS
+        # ----------------------------------------
 
-        st.write(
-            "Upload a screenshot and let AI understand it."
+        CSSLoader.load()
+
+        # ----------------------------------------
+        # Hero Section
+        # ----------------------------------------
+        
+        Hero.render()
+
+       
+
+        # Dashboard
+        Dashboard.render()
+
+
+        st.divider()
+
+        
+        EvaluationDashboard.render()
+
+        st.divider()
+
+        # ----------------------------------------
+        # Navigation Tabs
+        # ----------------------------------------
+
+        upload_tab, ocr_tab, semantic_tab, snapmind_tab = st.tabs(
+            [
+                "📤 Upload",
+                "🔤 OCR Keyword Search",
+                "🧠 Semantic Search",
+                "🚀 SnapMind AI",
+            ]
         )
 
-        uploaded_file = st.file_uploader(
-            "Upload Screenshot",
-            type=["png", "jpg", "jpeg", "webp"]
-        )
+        # ----------------------------------------
+        # Upload Tab
+        # ----------------------------------------
 
-        if uploaded_file is not None:
+        with upload_tab:
 
-            service = UploadService()
+            UploadPage().render()
 
-            with st.spinner("Analyzing Screenshot..."):
+    
 
-                result = service.process_upload(uploaded_file)
+        # ----------------------------------------
+        # Search Tab
+        # ----------------------------------------
 
-            metadata = result["metadata"]
+        with ocr_tab:
 
-            st.success("Analysis Completed!")
+            OCRSearchPage().render()
 
-            st.image(
-                uploaded_file,
-                caption="Uploaded Screenshot",
-                use_container_width=True
-            )
+        with semantic_tab:
 
-            st.divider()
+            SemanticSearchPage().render()
 
-            st.subheader("📄 OCR Text")
 
-            st.text_area(
-                "",
-                result["ocr_text"],
-                height=200
-            )
+        with snapmind_tab:
 
-            st.divider()
+            SnapMindSearchPage().render()
+        
 
-            st.subheader("🧠 AI Summary")
+        st.divider()
 
-            st.write(metadata.summary)
-
-            st.subheader("📂 Category")
-
-            st.info(metadata.category)
-
-            st.subheader("📑 Document Type")
-
-            st.info(metadata.document_type)
-
-            st.subheader("⭐ Importance")
-
-            st.progress(metadata.importance / 10)
-
-            st.write(f"{metadata.importance}/10")
-
-            st.subheader("🏷️ Tags")
-
-            st.write(", ".join(metadata.tags))
-
-            st.subheader("✅ Action Items")
-
-            if metadata.action_items:
-
-                for item in metadata.action_items:
-                    st.checkbox(item, value=False)
-
-            else:
-                st.write("No action items found.")
+        ComparisonTable.render()

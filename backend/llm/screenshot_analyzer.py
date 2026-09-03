@@ -7,7 +7,7 @@ from backend.llm.prompt_templates import (
 
 class ScreenshotAnalyzer:
     """
-    Analyze OCR text using LangChain.
+    Analyze a screenshot using OCR text and image caption.
     """
 
     def __init__(self):
@@ -20,10 +20,15 @@ class ScreenshotAnalyzer:
             | parser
         )
 
-    def analyze(self, ocr_text: str):
+    def analyze(
+        self,
+        ocr_text: str,
+        image_caption: str,
+    ):
 
         return self.chain.invoke(
             {
-                "ocr_text": ocr_text
+                "ocr_text": ocr_text,
+                "image_caption": image_caption,
             }
         )
