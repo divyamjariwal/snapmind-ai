@@ -50,3 +50,12 @@ data/chroma_db/*
 evaluation.csv
 dataset_index.csv
 evaluation_dataset.json
+
+# Offline evaluation outputs and embedding cache
+results/
+data/eval_cache/
+data/vidore/
+
+# Human-written queries (personal screenshots) and generated query sets
+annotations/
+eval_queries_*.json

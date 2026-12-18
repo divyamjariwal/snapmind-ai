@@ -33,9 +33,11 @@ class SearchService:
 
         print(f"Retrieved Documents: {len(documents)}")
 
+        rerank_inputs = []
+
         for doc in documents:
 
-            document = f"""
+            rerank_inputs.append(f"""
             Summary:
             {doc.metadata.get("summary","")}
 
@@ -56,12 +58,15 @@ class SearchService:
 
             Content:
             {doc.page_content}
-            """
+            """)
 
-            score = self.reranker.score(
-                query=query,
-                document=document,
-            )
+        # One batched cross-encoder pass instead of one call per candidate
+        scores = self.reranker.score_batch(
+            query=query,
+            documents=rerank_inputs,
+        )
+
+        for doc, score in zip(documents, scores):
 
             doc.metadata["rerank_score"] = score
 

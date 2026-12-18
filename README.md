@@ -57,7 +57,7 @@ evaluation dashboard on top.
 - **OCR text extraction** with EasyOCR.
 - **Visual captioning** with BLIP (`Salesforce/blip-image-captioning-base`) so
   image-only screenshots are still understood.
-- **LLM analysis** with Groq (`llama-3.3-70b-versatile`) that returns a
+- **LLM analysis** with Groq (`openai/gpt-oss-120b`; override with `GROQ_MODEL`) that returns a
   **structured, schema-validated** description via a Pydantic output parser:
   `summary`, `application`, `document_type`, `topic`, `category`,
   `importance (1–10)`, `confidence (0–100)`, `keywords`, `tags`, and
@@ -90,9 +90,11 @@ Every result card shows **why** it was retrieved:
 - A **method comparison table** showing the last query run through each engine.
 
 ### 📈 Offline Evaluation Harness
-A reproducible benchmark that scores all three engines on **Precision@5**,
-**Recall@5**, **MRR**, and **latency** against a labelled query dataset, then
-prints a comparison report.
+A reproducible, config-driven benchmark (`evaluate.py`) that runs baselines
+and ablations through one in-memory pipeline and reports **P@K, Recall@K,
+nDCG@K, Hit@K (K = 1, 3, 5, 10), MAP, MRR and R-Precision** via `ranx`, with
+paired randomization tests (Holm-corrected), 95% bootstrap confidence
+intervals, per-stage latency, TREC run files and a query-leakage audit.
 
 ### 🖥️ Streamlit UI
 Single-page app with a hero section, dashboards, and four tabs:
@@ -246,7 +248,7 @@ The reference library used for the numbers above spans 12 categories:
 |-------|-------|
 | **UI** | Streamlit, Plotly |
 | **Orchestration** | LangChain (`langchain`, `langchain-core`, `langchain-groq`, `langchain-chroma`, `langchain-huggingface`) |
-| **LLM** | Groq — `llama-3.3-70b-versatile` |
+| **LLM** | Groq — `openai/gpt-oss-120b` (default; `llama-3.3-70b-versatile` was used before Groq retired it) |
 | **OCR** | EasyOCR |
 | **Image captioning** | BLIP (`transformers`, `torch`) |
 | **Embeddings** | `sentence-transformers/all-MiniLM-L6-v2` |
@@ -302,8 +304,13 @@ snapmind-ai/
 │   │   ├── semantic_search_service.py
 │   │   └── snapmind_search_service.py   # Hybrid + rerank search
 │   ├── evaluation/
-│   │   ├── metrics.py              # Precision@k, Recall@k, MRR
-│   │   └── evaluator.py            # Runs all methods over the dataset
+│   │   ├── corpus.py               # Loads metadata, composes OCR / caption / LLM fields
+│   │   ├── queries.py              # Query sets (graded labels, dev/test split)
+│   │   ├── pipeline.py             # Configurable BM25 / dense / RRF / QA-RRF / rerank
+│   │   ├── experiments.py          # Baseline + ablation suites
+│   │   ├── metrics.py              # ranx metrics, significance tests, bootstrap CIs
+│   │   ├── leakage.py              # Query-vs-metadata leakage audit
+│   │   └── evaluator.py            # Runs a suite, writes results/<name>/report.md
 │   └── utils/
 │       ├── metadata_manager.py     # Writes metadata JSON + HSR
 │       ├── result_formatter.py     # Normalises results for the UI
@@ -387,7 +394,7 @@ Once you have screenshots ingested:
 ```bash
 python index.py                       # rebuild ChromaDB from data/metadata/
 python generate_evaluation_dataset.py # create evaluation_dataset.json
-python evaluate.py                    # score OCR vs Semantic vs SnapMind
+python evaluate.py --suite baselines  # writes results/<timestamp>/report.md
 ```
 
 ---
@@ -413,7 +420,15 @@ search — every query is logged to `evaluation.csv` and visualised
 | Script | Purpose |
 |--------|---------|
 | `python index.py` | Wipe and rebuild the ChromaDB index from every file in `data/metadata/`. |
-| `python evaluate.py` | Run `Precision@5 / Recall@5 / MRR / latency` for all three engines and print a report (needs `evaluation_dataset.json`). |
+| `python evaluate.py --suite baselines\|ablation-fields\|ablation-pipeline\|rerank-tradeoff\|all` | Run an experiment suite on the test split and write `results/<name>/` (report.md, metrics.csv, per_query.csv, latency.csv, TREC runs). Add `--split dev` to tune, `--audit-leakage` to check query/metadata overlap. |
+| `streamlit run annotate_queries.py` | Write human evaluation queries (keyword + descriptive) while seeing only the screenshot. |
+| `python build_query_set.py` | Merge `annotations/queries_*.json` into `eval_queries_snapmind.json` (dev/test split per screenshot). |
+| `python ingest_vidore.py --limit 500` | Download a ViDoRe subset (default InfoVQA) and run it through OCR → caption → LLM; writes `eval_queries_infovqa.json`. Resumable. |
+| `python relevance_pool.py pool --runs results/<name>/runs` | Pool the top-5 results of every system for relevance grading. |
+| `streamlit run judge_pool.py` | Grade pooled candidates 0/1/2 (blind to system and rank). |
+| `python relevance_pool.py merge --primary … --second …` | Merge grades into `eval_queries_snapmind_judged.json` and report Cohen's κ. |
+| `python tune.py --dataset eval_queries_snapmind_judged.json` | Grid-search QA-RRF (τ, α range) on the **dev** split and save `config/tuned_params.json`, used by every QA-RRF system. |
+| `python cost_report.py` | Computational-cost report: per-stage indexing time and LLM tokens, peak RAM and disk size per model, query latency vs corpus size (chart in `assets/latency_scaling.png`). Run on an idle machine. |
 | `python generate_evaluation_dataset.py` | Auto-generate `evaluation_dataset.json` (queries + relevant screenshot IDs) from the metadata. |
 | `python rewrite_queries.py` | Normalise / humanise the generated evaluation queries. |
 | `python generate_dataset_index.py` | Export `dataset_index.csv` (id, category, topic, doc type, summary). |
@@ -427,7 +442,7 @@ search — every query is logged to `evaluation.csv` and visualised
 | Setting | Where | Default |
 |---------|-------|---------|
 | `GROQ_API_KEY` | `.env` | — (required) |
-| LLM model | `backend/llm/groq_client.py` | `llama-3.3-70b-versatile`, `temperature=0` |
+| LLM model | `backend/llm/groq_client.py` | `openai/gpt-oss-120b` (or `GROQ_MODEL` in `.env`), `temperature=0` |
 | Embedding model | `backend/embeddings/embedding_manager.py` | `all-MiniLM-L6-v2` |
 | Reranker model | `backend/retrieval/reranker.py` | `BAAI/bge-reranker-base` |
 | Semantic similarity floor | `backend/retrieval/semantic_retriever.py` | `45` |

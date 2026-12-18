@@ -7,9 +7,9 @@ class MetadataManager:
     Saves metadata generated for every screenshot.
     """
 
-    def __init__(self):
+    def __init__(self, metadata_dir="data/metadata"):
 
-        self.metadata_dir = Path("data/metadata")
+        self.metadata_dir = Path(metadata_dir)
 
         self.metadata_dir.mkdir(
             parents=True,
