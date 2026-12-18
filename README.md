@@ -199,6 +199,15 @@ concepts and domain keywords — handy for experimenting with recall.
 
 ## Evaluation & Results
 
+> **Note:** the numbers below come from the original evaluation, whose queries
+> were generated from the LLM keywords that the HSR also indexes. A
+> leakage audit (`python evaluate.py --audit-leakage`) shows that this
+> favours metadata-indexing systems: 100% of query tokens appear in the LLM
+> metadata but only 55% in the OCR text. The evaluation is being redone with
+> human-written queries, pooled graded relevance judgments, more baselines,
+> ablations and significance tests (see the scripts below), and this section
+> will be updated with those results.
+
 Run against a labelled dataset of keyword-style queries derived from the
 screenshot metadata (`evaluation_dataset.json`), `k = 5`:
 
@@ -429,6 +438,7 @@ search — every query is logged to `evaluation.csv` and visualised
 | `python relevance_pool.py merge --primary … --second …` | Merge grades into `eval_queries_snapmind_judged.json` and report Cohen's κ. |
 | `python tune.py --dataset eval_queries_snapmind_judged.json` | Grid-search QA-RRF (τ, α range) on the **dev** split and save `config/tuned_params.json`, used by every QA-RRF system. |
 | `python cost_report.py` | Computational-cost report: per-stage indexing time and LLM tokens, peak RAM and disk size per model, query latency vs corpus size (chart in `assets/latency_scaling.png`). Run on an idle machine. |
+| `python paper_tables.py` | Build the paper's LaTeX + Markdown tables (`paper/tables.tex`, `paper/tables.md`) from `results/final_*` and `results/cost`. |
 | `python generate_evaluation_dataset.py` | Auto-generate `evaluation_dataset.json` (queries + relevant screenshot IDs) from the metadata. |
 | `python rewrite_queries.py` | Normalise / humanise the generated evaluation queries. |
 | `python generate_dataset_index.py` | Export `dataset_index.csv` (id, category, topic, doc type, summary). |

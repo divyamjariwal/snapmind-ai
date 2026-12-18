@@ -4,7 +4,8 @@ Runs an experiment suite and writes everything the paper needs.
 Output folder (results/<name>/):
     report.md        tables: metrics, significance, per query type, latency, indexing
     metrics.csv      system, metric, mean, 95% CI
-    per_query.csv    per-query scores for every system and metric (for later analysis)
+    per_query.csv    per-query scores (+ QA-RRF alpha) for every system and metric
+    significance.csv paired tests vs the reference system (raw and Holm-corrected p)
     latency.csv      per-query, per-stage latency
     runs/*.trec      TREC-format run files (re-usable with any IR toolkit)
     config.json      every pipeline config + environment / hardware
@@ -172,14 +173,24 @@ class Evaluator:
                 for s in raw:
                     sig[(s, m)] = (raw[s], adj[s])
 
+        with open(self.out / "significance.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["reference", "system", "metric", "delta", "p_raw", "p_holm"])
+            for (s, m), (p_raw, p_holm) in sig.items():
+                delta = summary[ref][m][0] - summary[s][m][0]
+                w.writerow([ref, s, m, f"{delta:.4f}", f"{p_raw:.5f}", f"{p_holm:.5f}"])
+
         # ---- per-query export ----------------------------------------------
-        qtype = {q.qid: q.query_type for q in self.queries}
+        alpha = {s: dict(zip(qids, results[s]["alphas"]))
+                 for s in systems if len(results[s]["alphas"]) == len(qids)}
         with open(self.out / "per_query.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["qid", "query", "query_type", "n_relevant", "system", *self.metrics])
+            w.writerow(["qid", "query", "query_type", "n_relevant", "system", "qa_alpha", *self.metrics])
             for q in self.queries:
                 for s in systems:
+                    a = alpha.get(s, {}).get(q.qid)
                     w.writerow([q.qid, q.text, q.query_type, len(q.relevant), s,
+                                "" if a is None else f"{a:.3f}",
                                 *(f"{results[s]['scores'][m][q.qid]:.4f}" for m in self.metrics)])
 
         # ---- latency ------------------------------------------------------------
