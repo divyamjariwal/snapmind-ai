@@ -13,8 +13,13 @@ The best setting is written to config/tuned_params.json, which
 backend/evaluation/experiments.py applies to every QA-RRF system. Standard RRF
 (alpha = 0.5 for every query) is scored on the same dev queries for reference.
 
-    python tune.py --dataset eval_queries_snapmind_judged.json
+    python scripts/tune.py --dataset eval_queries_snapmind.json
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import csv
@@ -50,7 +55,7 @@ def score(factory, config, queries, qrels, metric):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dataset", default="eval_queries_snapmind_judged.json")
+    ap.add_argument("--dataset", default="eval_queries_snapmind.json")
     ap.add_argument("--metadata-dir", default="data/metadata")
     ap.add_argument("--metric", default="ndcg@10")
     ap.add_argument("--out", default="results/tuning")

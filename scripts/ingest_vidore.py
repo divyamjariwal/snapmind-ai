@@ -17,15 +17,20 @@ The script also writes:
 
 Usage
 -----
-    python ingest_vidore.py --limit 500                   # both stages
-    python ingest_vidore.py --stage vision --limit 500    # OCR + captions only (overnight)
-    python ingest_vidore.py --stage llm                   # LLM stage, resumes on re-run
-    python ingest_vidore.py --stage queries               # rebuild the query file only
+    python scripts/ingest_vidore.py --limit 500                   # both stages
+    python scripts/ingest_vidore.py --stage vision --limit 500    # OCR + captions only (overnight)
+    python scripts/ingest_vidore.py --stage llm                   # LLM stage, resumes on re-run
+    python scripts/ingest_vidore.py --stage queries               # rebuild the query file only
 
 Groq free tier: each image is one LLM call of about 1-2k tokens. If the daily
 token limit is hit the script stops cleanly; run it again the next day.
 GROQ_MODEL in .env (or --model) selects the model, e.g. openai/gpt-oss-20b.
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import csv

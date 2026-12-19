@@ -1,7 +1,7 @@
 """
 Merge annotations/queries_*.json into the evaluation query set.
 
-    python build_query_set.py                      # -> eval_queries_snapmind.json
+    python scripts/build_query_set.py                      # -> eval_queries_snapmind.json
 
 * One query per (screenshot, query type, annotator); skipped screenshots are dropped.
 * The screenshot the query was written for is relevant with grade 2. Other
@@ -9,6 +9,11 @@ Merge annotations/queries_*.json into the evaluation query set.
 * dev/test split is assigned per *screenshot* (about 20% dev), so both
   queries for one screenshot always land in the same split.
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import hashlib
@@ -75,7 +80,7 @@ def main():
     print(f"  queries with duplicate screenshots also relevant: {multi}")
     print(f"  types: {dict(types)}   splits: {dict(splits)}")
     print(f"  per annotator: {dict(per_annotator)}")
-    print(f"Check leakage:  python evaluate.py --dataset {args.out} --split all --audit-leakage")
+    print(f"Check leakage:  python scripts/evaluate.py --dataset {args.out} --split all --audit-leakage")
 
 
 if __name__ == "__main__":

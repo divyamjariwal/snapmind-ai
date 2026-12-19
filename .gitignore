@@ -62,3 +62,6 @@ eval_queries_*.json
 
 # Unpublished manuscript drafts and generated paper tables
 paper/
+
+# Old experiment outputs kept locally for reference
+legacy/day1_baselines_legacy_queries/

@@ -5,10 +5,6 @@ Upload your screenshots, let AI read and understand them, and find any of them
 later using plain natural language — "gate score", "docker error", "that CNN
 notes screenshot", "medical report from last month".
 
-<p align="center">
-  <img src="assets/retrieval_comparison_bar.png" alt="Retrieval performance comparison" width="80%">
-</p>
-
 ---
 
 ## Table of Contents
@@ -90,7 +86,7 @@ Every result card shows **why** it was retrieved:
 - A **method comparison table** showing the last query run through each engine.
 
 ### 📈 Offline Evaluation Harness
-A reproducible, config-driven benchmark (`evaluate.py`) that runs baselines
+A reproducible, config-driven benchmark (`scripts/evaluate.py`) that runs baselines
 and ablations through one in-memory pipeline and reports **P@K, Recall@K,
 nDCG@K, Hit@K (K = 1, 3, 5, 10), MAP, MRR and R-Precision** via `ranx`, with
 paired randomization tests (Holm-corrected), 95% bootstrap confidence
@@ -199,47 +195,52 @@ concepts and domain keywords — handy for experimenting with recall.
 
 ## Evaluation & Results
 
-> **Note:** the numbers below come from the original evaluation, whose queries
-> were generated from the LLM keywords that the HSR also indexes. A
-> leakage audit (`python evaluate.py --audit-leakage`) shows that this
-> favours metadata-indexing systems: 100% of query tokens appear in the LLM
-> metadata but only 55% in the OCR text. The evaluation is being redone with
-> human-written queries, pooled graded relevance judgments, more baselines,
-> ablations and significance tests (see the scripts below), and this section
-> will be updated with those results.
+Results on **SnapMind-Bench**: 240 personal screenshots, 462 known-item queries
+(one keyword-style and one descriptive query per screenshot) written by a
+vision-language model from the screenshot image alone, with no access to any
+indexed text. Exact-duplicate screenshots count as relevant. Queries are split
+per screenshot into **dev** (94, used only to tune QA-RRF) and **test** (368,
+reported below). Significance: paired randomization test, Holm-corrected.
 
-Run against a labelled dataset of keyword-style queries derived from the
-screenshot metadata (`evaluation_dataset.json`), `k = 5`:
+| System | nDCG@10 | MRR | Recall@5 | Hit@1 | Median latency (CPU) |
+|---|:-:|:-:|:-:|:-:|:-:|
+| BM25 (OCR text) | 0.564 † | 0.540 | 0.609 | 0.481 | <1 ms |
+| CLIP (image) | 0.751 † | 0.708 | 0.833 | 0.606 | – |
+| BM25 (HSR) | 0.801 † | 0.776 | 0.857 | 0.707 | <1 ms |
+| Dense (HSR) | 0.825 | 0.793 | 0.887 | 0.707 | 14 ms |
+| Hybrid RRF | 0.836 | 0.807 | 0.897 | 0.726 | 14 ms |
+| **QA-RRF, no reranker** | **0.835** | **0.808** | **0.895** | **0.731** | **15 ms** |
+| Dense + Rerank | 0.838 | 0.811 | 0.875 | 0.742 | ~9 s |
+| SnapMind (QA-RRF + Rerank) | 0.837 | 0.807 | 0.883 | 0.736 | 9.4 s |
+
+† significantly worse than SnapMind (p < 0.05).
+
+**Takeaways**
+
+- **The representation matters most.** Indexing the Hybrid Semantic
+  Representation instead of raw OCR text raises BM25 from 0.564 to 0.801
+  nDCG@10. Every single source alone (OCR, caption, LLM metadata) is
+  significantly worse than the combination; the caption adds the least.
+- **Strong text retrievers tie.** Over the HSR, dense, hybrid RRF, QA-RRF and
+  reranked systems are statistically indistinguishable.
+- **Skip the reranker on CPU.** QA-RRF without the cross-encoder gives the same
+  quality about 600× faster (15 ms vs 9.4 s per query).
+- QA-RRF shifts weight towards BM25 for keyword queries (mean α 0.65) and
+  towards dense retrieval for descriptive ones (0.45).
+
+Full reports (all metrics, confidence intervals, per-query-type results,
+ablations, latency and memory) are written to `results/<name>/report.md` by the
+scripts below. The query-vs-metadata leakage audit
+(`python scripts/evaluate.py --audit-leakage`) is included because the original
+query set leaked the indexed LLM keywords.
 
 <p align="center">
-  <img src="assets/retrieval_performance.png" alt="Precision, Recall and MRR by method" width="80%">
+  <img src="assets/latency_scaling.png" alt="Query latency vs corpus size" width="75%">
 </p>
-
-| Method    | Precision@5 | Recall@5 | MRR   |
-|-----------|:-----------:|:--------:|:-----:|
-| OCR       | 0.129       | 0.616    | 0.536 |
-| Semantic  | 0.207       | 0.957    | 0.898 |
-| **SnapMind** | **0.212** | **0.978** | **0.940** |
-
-<p align="center">
-  <img src="assets/retrieval_heatmap.png" alt="Retrieval metrics heatmap" width="75%">
-</p>
-
-**Reading the numbers**
-
-- **Recall** and **MRR** are the headline metrics here: SnapMind retrieves a
-  relevant screenshot **97.8%** of the time and puts it at rank ~1
-  (**MRR 0.94**), clearly beating pure keyword search.
-- **Precision@5 looks low for everyone** because most queries in the dataset
-  have only 1–3 truly relevant screenshots, so the metric is capped well below
-  1.0 by construction. The *relative* ordering (SnapMind ≥ Semantic ≫ OCR) is
-  the takeaway.
-- The hybrid + reranker stage buys a consistent margin over the semantic
-  baseline on every metric.
 
 ### Dataset composition
 
-The reference library used for the numbers above spans 12 categories:
+SnapMind-Bench spans 12 categories:
 
 <p align="center">
   <img src="assets/dataset_distribution.png" alt="Screenshot dataset category distribution" width="80%">
@@ -274,13 +275,17 @@ The reference library used for the numbers above spans 12 categories:
 ```
 snapmind-ai/
 ├── app.py                          # Streamlit entrypoint
-├── index.py                        # Bulk (re)index data/metadata → ChromaDB
-├── evaluate.py                     # Run the offline evaluation harness
-├── generate_evaluation_dataset.py  # Build evaluation_dataset.json from metadata
-├── generate_dataset_index.py       # Export a CSV index of the dataset
-├── gbc.py                          # Category-distribution chart
-├── rewrite_queries.py              # Normalise evaluation queries
-├── test_caption.py                 # Quick BLIP caption smoke test
+├── scripts/                        # Command-line tools (run from the project root)
+│   ├── index_screenshots.py        # Bulk (re)index data/metadata → ChromaDB
+│   ├── annotate_queries.py         # Streamlit tool for writing evaluation queries
+│   ├── build_query_set.py          # annotations/ → eval_queries_snapmind.json
+│   ├── ingest_vidore.py            # Download + process a ViDoRe subset
+│   ├── evaluate.py                 # Run an evaluation suite → results/<name>/
+│   ├── tune.py                     # Tune QA-RRF on the dev split
+│   ├── cost_report.py              # Indexing time, memory, latency vs corpus size
+│   ├── paper_tables.py             # LaTeX/Markdown tables for the paper
+│   └── make_figures.py             # Category-distribution chart
+├── legacy/                         # Original (leaky) query generator, kept for reference
 │
 ├── config/
 │   └── settings.py                 # Project paths & constants
@@ -303,7 +308,7 @@ snapmind-ai/
 │   ├── retrieval/
 │   │   ├── bm25_retriever.py       # Sparse retrieval over OCR text
 │   │   ├── semantic_retriever.py   # Dense retrieval + threshold filter
-│   │   ├── rank_fusion.py          # Reciprocal Rank Fusion
+│   │   ├── rank_fusion.py          # RRF, weighted RRF and QA-RRF
 │   │   ├── reranker.py             # Cross-Encoder reranker
 │   │   └── retriever.py            # Dense + sparse + RRF
 │   ├── services/
@@ -401,9 +406,10 @@ you can search it right away from the other tabs.
 Once you have screenshots ingested:
 
 ```bash
-python index.py                       # rebuild ChromaDB from data/metadata/
-python generate_evaluation_dataset.py # create evaluation_dataset.json
-python evaluate.py --suite baselines  # writes results/<timestamp>/report.md
+python scripts/index_screenshots.py           # rebuild ChromaDB from data/metadata/
+streamlit run scripts/annotate_queries.py     # write evaluation queries
+python scripts/build_query_set.py             # -> eval_queries_snapmind.json
+python scripts/evaluate.py --suite baselines  # writes results/<name>/report.md
 ```
 
 ---
@@ -428,22 +434,15 @@ search — every query is logged to `evaluation.csv` and visualised
 
 | Script | Purpose |
 |--------|---------|
-| `python index.py` | Wipe and rebuild the ChromaDB index from every file in `data/metadata/`. |
-| `python evaluate.py --suite baselines\|ablation-fields\|ablation-pipeline\|rerank-tradeoff\|all` | Run an experiment suite on the test split and write `results/<name>/` (report.md, metrics.csv, per_query.csv, latency.csv, TREC runs). Add `--split dev` to tune, `--audit-leakage` to check query/metadata overlap. |
-| `streamlit run annotate_queries.py` | Write human evaluation queries (keyword + descriptive) while seeing only the screenshot. |
-| `python build_query_set.py` | Merge `annotations/queries_*.json` into `eval_queries_snapmind.json` (dev/test split per screenshot). |
-| `python ingest_vidore.py --limit 500` | Download a ViDoRe subset (default InfoVQA) and run it through OCR → caption → LLM; writes `eval_queries_infovqa.json`. Resumable. |
-| `python relevance_pool.py pool --runs results/<name>/runs` | Pool the top-5 results of every system for relevance grading. |
-| `streamlit run judge_pool.py` | Grade pooled candidates 0/1/2 (blind to system and rank). |
-| `python relevance_pool.py merge --primary … --second …` | Merge grades into `eval_queries_snapmind_judged.json` and report Cohen's κ. |
-| `python tune.py --dataset eval_queries_snapmind_judged.json` | Grid-search QA-RRF (τ, α range) on the **dev** split and save `config/tuned_params.json`, used by every QA-RRF system. |
-| `python cost_report.py` | Computational-cost report: per-stage indexing time and LLM tokens, peak RAM and disk size per model, query latency vs corpus size (chart in `assets/latency_scaling.png`). Run on an idle machine. |
-| `python paper_tables.py` | Build the paper's LaTeX + Markdown tables (`paper/tables.tex`, `paper/tables.md`) from `results/final_*` and `results/cost`. |
-| `python generate_evaluation_dataset.py` | Auto-generate `evaluation_dataset.json` (queries + relevant screenshot IDs) from the metadata. |
-| `python rewrite_queries.py` | Normalise / humanise the generated evaluation queries. |
-| `python generate_dataset_index.py` | Export `dataset_index.csv` (id, category, topic, doc type, summary). |
-| `python gbc.py` | Render the category-distribution bar chart. |
-| `python test_caption.py` | One-off BLIP captioning check on a local image. |
+| `python scripts/index_screenshots.py` | Wipe and rebuild the ChromaDB index from every file in `data/metadata/`. |
+| `python scripts/evaluate.py --suite baselines\|ablation-fields\|ablation-pipeline\|rerank-tradeoff\|all` | Run an experiment suite on the test split and write `results/<name>/report.md`, `metrics.csv`, per-query scores and TREC run files. `--split dev` for tuning, `--audit-leakage` for the leakage audit. |
+| `streamlit run scripts/annotate_queries.py` | Write evaluation queries (keyword + descriptive) while seeing only the screenshot. |
+| `python scripts/build_query_set.py` | Merge `annotations/queries_*.json` into `eval_queries_snapmind.json` (dev/test split per screenshot; `--duplicates` marks exact duplicates as relevant). |
+| `python scripts/ingest_vidore.py --limit 500` | Download a ViDoRe subset (default InfoVQA) and run it through OCR → caption → LLM; writes `eval_queries_infovqa.json`. Resumable. |
+| `python scripts/tune.py` | Grid-search QA-RRF (τ, α range) on the **dev** split and save `config/tuned_params.json`, used by every QA-RRF system. |
+| `python scripts/cost_report.py` | Computational-cost report: per-stage indexing time and LLM tokens, peak RAM and disk size per model, query latency vs corpus size (chart in `assets/latency_scaling.png`). |
+| `python scripts/paper_tables.py` | Build the paper's LaTeX + Markdown tables from `results/final_*` and `results/cost`. |
+| `python scripts/make_figures.py` | Render the category-distribution bar chart. |
 
 ---
 

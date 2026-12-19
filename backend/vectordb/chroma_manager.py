@@ -24,6 +24,8 @@ class ChromaManager:
         document_id: str,
     ):
         metadata["id"] = document_id
+        # ChromaDB rejects empty lists as metadata values; drop them
+        metadata = {k: v for k, v in metadata.items() if v != []}
 
         self.db.add_texts(
             texts=[text],

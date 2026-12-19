@@ -4,21 +4,26 @@ Offline evaluation harness.
 Examples
 --------
     # main comparison table (test split)
-    python evaluate.py --suite baselines --name baselines
+    python scripts/evaluate.py --suite baselines --name baselines
 
     # ablations
-    python evaluate.py --suite ablation-fields --name ablation_fields
-    python evaluate.py --suite ablation-pipeline --name ablation_pipeline
+    python scripts/evaluate.py --suite ablation-fields --name ablation_fields
+    python scripts/evaluate.py --suite ablation-pipeline --name ablation_pipeline
 
     # tune on the dev split instead of test
-    python evaluate.py --suite ablation-pipeline --split dev --name tune
+    python scripts/evaluate.py --suite ablation-pipeline --split dev --name tune
 
     # only some systems
-    python evaluate.py --suite baselines --systems "BM25 (OCR),SnapMind (QA-RRF)"
+    python scripts/evaluate.py --suite baselines --systems "BM25 (OCR),SnapMind (QA-RRF)"
 
     # how much do the queries overlap with the LLM metadata?
-    python evaluate.py --audit-leakage
+    python scripts/evaluate.py --audit-leakage
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import sys
@@ -28,7 +33,7 @@ from backend.evaluation.experiments import REFERENCE, SUITES, get_suite
 
 def main():
     parser = argparse.ArgumentParser(description="SnapMind offline retrieval evaluation")
-    parser.add_argument("--dataset", default="evaluation_dataset.json")
+    parser.add_argument("--dataset", default="eval_queries_snapmind.json")
     parser.add_argument("--metadata-dir", default="data/metadata")
     parser.add_argument("--suite", default="baselines", help=f"{', '.join(SUITES)} or all")
     parser.add_argument("--systems", default=None, help="comma-separated system names to keep")

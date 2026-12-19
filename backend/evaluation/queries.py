@@ -15,7 +15,7 @@ Two JSON formats are accepted.
       }
     ]
 
-2. Legacy format (generate_evaluation_dataset.py):
+2. Legacy format (legacy/generate_evaluation_dataset.py, superseded):
 
     [{"query": "...", "category": "...", "relevant": ["<doc_id>", ...]}]
 

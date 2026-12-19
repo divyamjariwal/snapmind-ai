@@ -1,7 +1,7 @@
 """
 Query-writing tool for the human-written evaluation set.
 
-    streamlit run annotate_queries.py
+    streamlit run scripts/annotate_queries.py
 
 The annotator sees ONLY the screenshot: no OCR text, caption or LLM
 metadata. They write two queries they would really type to find it again:
@@ -13,6 +13,11 @@ Answers are saved after every screenshot to annotations/queries_<name>.json,
 so closing the browser loses nothing. Two people can split the work with the
 "Part 1 of 2 / Part 2 of 2" option. Afterwards, run build_query_set.py.
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import json
 from datetime import datetime
@@ -112,7 +117,7 @@ def main():
 
     idx = st.session_state.idx
     if idx >= len(screenshots):
-        st.success(f"All done. Saved to `{out_path}`. Next: `python build_query_set.py`")
+        st.success(f"All done. Saved to `{out_path}`. Next: `python scripts/build_query_set.py`")
         if st.button("◀ Back to last screenshot") and screenshots:
             st.session_state.idx = len(screenshots) - 1
             st.rerun()

@@ -2,8 +2,8 @@
 Computational-cost report (Reviewer 2.8): indexing time, query latency,
 memory and disk use, and hardware.
 
-    python cost_report.py                       # full report -> results/cost/report.md
-    python cost_report.py --sample 5 --sizes 50,100 --queries 10 --rerank-queries 3   # quick check
+    python scripts/cost_report.py                       # full report -> results/cost/report.md
+    python scripts/cost_report.py --sample 5 --sizes 50,100 --queries 10 --rerank-queries 3   # quick check
 
 Sections
     1. Environment / hardware
@@ -18,6 +18,11 @@ Sections
 Measure on an otherwise idle machine: the script refuses to run while another
 evaluate.py / ingest_vidore.py process is running (override with --force).
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import csv
@@ -38,7 +43,7 @@ from backend.evaluation.evaluator import _environment
 from backend.evaluation.pipeline import EvalPipelineFactory, PipelineConfig
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 HEAVY_SCRIPTS = ("evaluate.py", "ingest_vidore.py", "tune.py")
 
 SCALING_SYSTEMS = [
@@ -92,8 +97,8 @@ def mb(nbytes):
 
 
 def load_query_texts(limit):
-    for name in ("eval_queries_snapmind_judged.json", "eval_queries_snapmind.json",
-                 "eval_queries_infovqa.json", "evaluation_dataset.json"):
+    for name in ("eval_queries_snapmind.json",
+                 "eval_queries_infovqa.json"):
         if Path(name).exists():
             items = json.loads(Path(name).read_text(encoding="utf-8"))
             texts = [x["query"] for x in items]

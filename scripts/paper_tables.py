@@ -1,7 +1,7 @@
 """
 Build the paper's tables from the results folders: LaTeX + Markdown.
 
-    python paper_tables.py            # -> paper/tables.tex, paper/tables.md
+    python scripts/paper_tables.py            # -> paper/tables.tex, paper/tables.md
 
 Reads the folders the Day 4/5 commands write (any that are missing are
 skipped, with a note):
@@ -17,6 +17,11 @@ skipped, with a note):
 Marks: bold = best in column; † = significantly different from the reference
 system (paired randomization test, Holm-corrected p < 0.05).
 """
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root, for `backend`
 
 import argparse
 import csv

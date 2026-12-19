@@ -74,7 +74,7 @@ class Evaluator:
 
     def __init__(
         self,
-        dataset_path="evaluation_dataset.json",
+        dataset_path="eval_queries_snapmind.json",
         metadata_dir="data/metadata",
         split="test",
         ks=(1, 3, 5, 10),
