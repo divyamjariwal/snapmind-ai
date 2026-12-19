@@ -18,6 +18,7 @@ Heavy resources are built once and shared between configs:
 """
 
 import hashlib
+import json
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -26,7 +27,7 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 
 from backend.evaluation.corpus import HSR, fields_key, tokenize
-from backend.retrieval.rank_fusion import QueryAdaptiveRRF, weighted_rrf
+from backend.retrieval.rank_fusion import QueryAdaptiveRRF, add_visual_rrf, weighted_rrf
 
 
 DEFAULT_DENSE_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -43,6 +44,7 @@ class PipelineConfig:
     bm25: bool = True
     dense: bool = True
     clip: bool = False                   # image-text baseline: query text vs screenshot pixels
+    clip_weight: float = 0.0             # >0: add CLIP as a third, visual input to the fusion
     fusion: str = "rrf"                  # "rrf" | "qa-rrf" (only used if both retrievers on)
     rerank: bool = False
     rerank_depth: int = 20               # top-N fused candidates sent to the cross-encoder
@@ -267,13 +269,57 @@ class EvalPipelineFactory:
             self.index_stats[f"load[{self.reranker_name}|{max_length}]"] = time.perf_counter() - t0
         return self._rerankers[max_length]
 
+    def _rerank_store(self):
+        """Per-(query, doc) CrossEncoder scores, persisted so suites run in
+        separate processes share them. Each entry keeps its measured share of
+        the batch time, so reported latency is the cost of scoring every
+        candidate even when the scores come from the cache."""
+        if getattr(self, "_pair_cache", None) is None:
+            import atexit
+            self._pair_path = CACHE_DIR / f"rerank_{self.reranker_name.replace('/', '__')}.json"
+            self._pair_cache = {}
+            if self._pair_path.exists():
+                self._pair_cache = json.loads(self._pair_path.read_text(encoding="utf-8"))
+            self._pair_dirty = 0
+            atexit.register(self._save_rerank_store)
+        return self._pair_cache
+
+    def _save_rerank_store(self):
+        if getattr(self, "_pair_dirty", 0):
+            import os
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            # merge with what other processes saved meanwhile; per-process temp file
+            try:
+                if self._pair_path.exists():
+                    on_disk = json.loads(self._pair_path.read_text(encoding="utf-8"))
+                    on_disk.update(self._pair_cache)
+                    self._pair_cache = on_disk
+                tmp = self._pair_path.with_suffix(f".{os.getpid()}.tmp")
+                tmp.write_text(json.dumps(self._pair_cache), encoding="utf-8")
+                tmp.replace(self._pair_path)
+                self._pair_dirty = 0
+            except (OSError, ValueError):
+                pass  # a cache write must never stop an experiment; retried next time
+
     def rerank(self, query, fields, candidate_ids, max_length=512):
         key = (query, fields_key(fields), tuple(candidate_ids), max_length)
         if key not in self._rerank_cache:
-            docs = [self.by_id[d].compose(fields) for d in candidate_ids]
-            t0 = time.perf_counter()
-            scores = self.reranker(max_length).score_batch(query, docs)
-            self._rerank_cache[key] = (scores, time.perf_counter() - t0)
+            store = self._rerank_store()
+            prefix = f"{max_length}\x1f{fields_key(fields)}\x1f{query}\x1f"
+            missing = [d for d in candidate_ids if prefix + d not in store]
+            if missing:
+                docs = [self.by_id[d].compose(fields) for d in missing]
+                t0 = time.perf_counter()
+                new_scores = self.reranker(max_length).score_batch(query, docs)
+                per_pair = (time.perf_counter() - t0) / len(missing)
+                for d, s in zip(missing, new_scores):
+                    store[prefix + d] = [float(s), per_pair]
+                self._pair_dirty += 1
+                if self._pair_dirty >= 25:
+                    self._save_rerank_store()
+            entries = [store[prefix + d] for d in candidate_ids]
+            scores = [e[0] for e in entries]
+            self._rerank_cache[key] = (scores, sum(e[1] for e in entries))
         return self._rerank_cache[key]
 
     # ---- pipelines ----------------------------------------------------------
@@ -287,8 +333,11 @@ class EvalPipeline:
             raise ValueError(f"{config.name}: the CLIP baseline runs on its own (set bm25=dense=False)")
         if not (config.bm25 or config.dense or config.clip):
             raise ValueError(f"{config.name}: need at least one of bm25 / dense / clip")
+        if config.clip_weight > 0 and not (config.bm25 and config.dense):
+            raise ValueError(f"{config.name}: clip_weight needs both bm25 and dense")
         self.config = config
         self.image = factory.image_index(config.clip_model) if config.clip else None
+        self.visual = factory.image_index(config.clip_model) if config.clip_weight > 0 else None
         self.factory = factory
         bm25_fields = config.bm25_fields or config.fields
         self.bm25 = factory.bm25_index(bm25_fields) if config.bm25 else None
@@ -335,6 +384,13 @@ class EvalPipeline:
             else:
                 ranking = weighted_rrf(dense_ids, bm25_ids, alpha=0.5, k=c.rrf_k)
             timings["fusion"] = time.perf_counter() - t0
+            if self.visual is not None:
+                t0 = time.perf_counter()
+                image_ids = [d for d, _ in self.visual.search(query, depth)]
+                timings["clip"] = time.perf_counter() - t0
+                t0 = time.perf_counter()
+                ranking = add_visual_rrf(ranking, image_ids, c.clip_weight, k=c.rrf_k)
+                timings["fusion"] += time.perf_counter() - t0
         else:
             ranking = bm25_hits if bm25_hits is not None else dense_hits
 

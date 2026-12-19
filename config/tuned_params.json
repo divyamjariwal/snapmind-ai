@@ -1,0 +1,12 @@
+{
+  "qa_tau": 0.05,
+  "qa_alpha_min": 0.0,
+  "qa_alpha_max": 1.0,
+  "objective": "ndcg@10",
+  "dev_score": 0.8154,
+  "dev_score_standard_rrf": 0.7901,
+  "dev_p_value_vs_rrf": 0.0242,
+  "n_dev_queries": 94,
+  "dataset": "eval_queries_snapmind.json",
+  "tuned_at": "2026-12-19T14:46:38"
+}

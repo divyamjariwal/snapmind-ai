@@ -49,6 +49,23 @@ class ReciprocalRankFusion:
         return final_results
 
 
+def add_visual_rrf(text_ranking, image_ids, beta, k=60):
+    """Blend a fused text ranking with an image-text (CLIP) ranking.
+
+        score(d) = (1 - beta) * text_score(d) + beta * 2 / (k + rank_image(d))
+
+    text_score is the (QA-)RRF score, which is on the same 2/(k + r) scale, so
+    beta is the share of the visual signal. beta = 0 returns the text ranking
+    unchanged. Returns [(doc_id, score)] sorted best first.
+    """
+    if beta <= 0:
+        return list(text_ranking)
+    scores = {d: (1 - beta) * s for d, s in text_ranking}
+    for rank, doc_id in enumerate(image_ids, start=1):
+        scores[doc_id] = scores.get(doc_id, 0.0) + beta * 2 / (k + rank)
+    return sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+
 def weighted_rrf(dense_ids, bm25_ids, alpha=0.5, k=60):
     """
     Weighted Reciprocal Rank Fusion over two ranked id lists.

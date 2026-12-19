@@ -29,7 +29,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--annotations", default="annotations")
     ap.add_argument("--out", default="eval_queries_snapmind.json")
+    ap.add_argument("--duplicates", default=None,
+                    help="JSON list of doc_id groups that are exact duplicates; every member "
+                         "of a group is relevant (grade 2) to queries written for any member")
     args = ap.parse_args()
+
+    dup_of = {}
+    if args.duplicates:
+        for group in json.loads(Path(args.duplicates).read_text(encoding="utf-8")):
+            for d in group:
+                dup_of[d] = set(group)
 
     files = sorted(Path(args.annotations).glob("queries_*.json"))
     if not files:
@@ -50,7 +59,7 @@ def main():
                     "qid": f"{doc_id[:8]}_{qtype[:4]}_{a['annotator']}",
                     "query": text,
                     "query_type": qtype,
-                    "relevant": {doc_id: 2},
+                    "relevant": {d: 2 for d in sorted(dup_of.get(doc_id, {doc_id}))},
                     "split": split_for(doc_id),
                     "annotator": a["annotator"],
                 })
@@ -61,7 +70,9 @@ def main():
     splits = Counter(q["split"] for q in queries)
     types = Counter(q["query_type"] for q in queries)
     print(f"Wrote {len(queries)} queries to {args.out}")
-    print(f"  screenshots: {len({next(iter(q['relevant'])) for q in queries})}  (skipped: {skipped})")
+    print(f"  screenshots: {len({q['qid'][:8] for q in queries})}  (skipped: {skipped})")
+    multi = sum(1 for q in queries if len(q["relevant"]) > 1)
+    print(f"  queries with duplicate screenshots also relevant: {multi}")
     print(f"  types: {dict(types)}   splits: {dict(splits)}")
     print(f"  per annotator: {dict(per_annotator)}")
     print(f"Check leakage:  python evaluate.py --dataset {args.out} --split all --audit-leakage")

@@ -78,9 +78,9 @@ _FIELD_SETS = {
     "OCR only": ("ocr",),
     "Caption only": ("caption",),
     "LLM metadata only": ("meta",),
-    "OCR + Caption (= HSR − LLM metadata)": ("ocr", "caption"),
-    "HSR − OCR": ("meta", "caption"),
-    "HSR − Caption": ("meta", "ocr"),
+    "OCR + Caption (= HSR - LLM metadata)": ("ocr", "caption"),
+    "HSR - OCR": ("meta", "caption"),
+    "HSR - Caption": ("meta", "ocr"),
 }
 
 ABLATION_FIELDS = [
